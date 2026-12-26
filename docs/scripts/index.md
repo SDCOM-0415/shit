@@ -15,6 +15,7 @@
 - [port_forward.sh](./port_forward.md) - IPsec VPN端口转发管理工具
 - [download_cbz_interactive.py](./download_cbz_interactive.md) - cloudme.one漫画章节下载工具
 - [cbz2pdf.py](./cbz2pdf.md) - CBZ漫画档案转PDF转换工具
+- [win_monitor](./win_monitor.md) - Windows 游戏性能监控
 
 ## 如何使用这些脚本
 

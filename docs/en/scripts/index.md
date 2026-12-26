@@ -15,6 +15,7 @@ This contains detailed documentation for all scripts, including purpose, usage, 
 - [port_forward.sh](./port_forward.md) - IPsec VPN port forwarding management tool
 - [download_cbz_interactive.py](./download_cbz_interactive.md) - cloudme.one manga chapter download tool
 - [cbz2pdf.py](./cbz2pdf.md) - CBZ comic archive to PDF conversion tool
+- [win_monitor](./win_monitor.md) - Windows gaming performance monitor
 
 ## How to Use These Scripts
 

@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>WIN · 游戏性能监控</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0a1016;
+      color: #eef5fb;
+      font: 14px system-ui;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      max-width: 1180px;
+      margin: auto;
+      padding: 28px 4%;
+    }
+    header,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0;
+    }
+    h2 {
+      font-size: 16px;
+      margin: 0;
+    }
+    small,
+    footer,
+    .muted {
+      color: #9aafbf;
+      font-size: 13px;
+    }
+    button {
+      background: #1c2936;
+      border: 1px solid #304050;
+      color: #d1e0ea;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover,
+    .active {
+      background: #34485b;
+      color: white;
+    }
+    #export {
+      background: #91f1cf;
+      color: #10231d;
+      font-weight: 650;
+    }
+    #state {
+      color: #82e8c4;
+    }
+    .grid,
+    .lower {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin: 18px 0;
+    }
+    .lower {
+      grid-template-columns: 2fr 3fr;
+    }
+    section {
+      border: 1px solid #253341;
+      background: #111b25;
+      padding: 20px;
+      border-radius: 15px;
+      min-width: 0;
+    }
+    strong {
+      display: block;
+      font-size: 34px;
+      letter-spacing: -1px;
+      margin: 7px 0;
+    }
+    strong span {
+      font-size: 16px;
+      margin-left: 5px;
+    }
+    i {
+      height: 6px;
+      display: block;
+      background: #263746;
+      border-radius: 9px;
+      margin: 12px 0;
+      overflow: hidden;
+    }
+    b {
+      height: 100%;
+      display: block;
+      border-radius: 9px;
+    }
+    canvas {
+      width: 100%;
+      height: 232px;
+      display: block;
+      margin: 14px 0;
+    }
+    .core {
+      display: grid;
+      grid-template-columns: 58px 1fr 60px;
+      align-items: center;
+      gap: 10px;
+      margin-top: 9px;
+      text-align: right;
+    }
+    .core span:first-child {
+      text-align: left;
+    }
+    table {
+      width: 100%;
+      text-align: right;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    td,
+    th {
+      padding: 10px 0;
+      border-top: 1px solid #263443;
+    }
+    th {
+      font-weight: 400;
+      color: #9aafbf;
+      font-size: 12px;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    footer {
+      line-height: 1.9;
+    }
+    .warn {
+      color: #ffbe77;
+    }
+    #note {
+      margin-top: 12px;
+      color: #bccbd7;
+      font-size: 13px;
+    }
+    @media (max-width: 800px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .lower {
+        grid-template-columns: 1fr;
+      }
+      section {
+        padding: 14px;
+      }
+      strong {
+        font-size: 26px;
+      }
+      nav {
+        gap: 6px;
+      }
+      button {
+        padding: 7px 10px;
+      }
+    }
+    #net {
+      height: 94px;
+      margin-bottom: 0;
+    }
+    .traffic {
+      margin-top: 14px;
+      display: flex;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+    .traffic em {
+      font: 600 20px system-ui;
+      margin: 0 12px;
+    }
+    .traffic small {
+      white-space: nowrap;
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <h1>游戏性能监控</h1>
+        <div style="margin-top: 6px"><small>WIN　/　Windows · SSH</small></div>
+      </div>
+      <nav>
+        <span id="state">正在读取…</span><button id="export">导出 CSV ↓</button>
+      </nav>
+    </header>
+    <div id="cards" class="grid"></div>
+    <section>
+      <div class="row">
+        <h2>负载趋势</h2>
+        <nav id="range">
+          <button data-sec="60">1 分钟</button
+          ><button data-sec="180">3 分钟</button
+          ><button class="active" data-sec="300">5 分钟</button>
+        </nav>
+      </div>
+      <canvas id="graph"></canvas>
+      <div class="row" id="legend"></div>
+      <div id="note"></div>
+    </section>
+    <section style="margin-top: 16px">
+      <div class="row">
+        <h2>网络吞吐</h2>
+        <small id="period"></small>
+      </div>
+      <div id="speed" class="traffic"></div>
+      <canvas id="net"></canvas>
+    </section>
+    <div class="lower">
+      <section>
+        <h2>各核心占用</h2>
+        <div id="cores"></div>
+      </section>
+      <section>
+        <div class="row">
+          <h2>磁盘活动</h2>
+          <span class="warn" id="space"></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>磁盘</th>
+              <th>活动时间</th>
+              <th>读取 MB/s</th>
+              <th>写入 MB/s</th>
+            </tr>
+          </thead>
+          <tbody id="drives"></tbody>
+        </table>
+      </section>
+    </div>
+    <footer>
+      约每 2 秒采样一次 · GPU 整体取最忙引擎的占用率 · 内存按系统可用总量计算<br />仅在本机内存保留最近
+      7200 条记录。关闭网页后仍继续采集，在启动终端按 Control+C 结束。
+    </footer>
+  </main>
+  <script>
+    const $ = (s) => document.getElementById(s),
+      colors = ["#75edc5", "#80baff", "#c9a2ff", "#ffc578"],
+      labels = ["CPU", "GPU 整体", "内存", "显存"];
+    let sec = 300,
+      rows = [];
+    const vals = (r) => [
+        r.cpu,
+        r.gpu,
+        (100 * r.used) / r.total,
+        r.vused == null || !r.vtotal ? null : (100 * r.vused) / r.vtotal,
+      ],
+      fmt = (x) => (x == null ? "—" : x.toFixed(1) + "%"),
+      bar = (v, c) =>
+        '<i><b style="width:' +
+        Math.min(100, v || 0) +
+        "%;background:" +
+        c +
+        '"></b></i>',
+      time = (t) => new Date(t).toTimeString().slice(0, 8);
+    function rate(n) {
+      if (n == null) return "—";
+      const i = n >= 1e9 ? 3 : n >= 1e6 ? 2 : n >= 1e3 ? 1 : 0;
+      return (
+        (n / 1000 ** i).toFixed(i ? 2 : 0) +
+        " " +
+        ["B", "KB", "MB", "GB"][i] +
+        "/s"
+      );
+    }
+    function traffic(data, start, r) {
+      const el = $("net"),
+        w = el.clientWidth,
+        h = el.clientHeight,
+        d = devicePixelRatio;
+      el.width = w * d;
+      el.height = h * d;
+      const c = el.getContext("2d");
+      c.scale(d, d);
+      const top =
+        Math.max(1, ...data.flatMap((o) => [o.rx || 0, o.tx || 0])) * 1.08;
+      c.font = "11px system-ui";
+      c.fillStyle = "#9aafbf";
+      for (let i = 0; i < 3; i++) {
+        const y = 9 + (i * (h - 31)) / 2;
+        c.fillText(rate(top * (1 - i / 2)), 0, y + 4);
+        c.strokeStyle = "#273744";
+        c.beginPath();
+        c.moveTo(81, y);
+        c.lineTo(w - 5, y);
+        c.stroke();
+      }
+      c.fillText(time(start), 81, h - 3);
+      c.textAlign = "right";
+      c.fillText(time(r.t), w - 4, h - 3);
+      $("period").textContent = "物理网卡合计 · 最近 " + sec / 60 + " 分钟";
+      $("speed").innerHTML = ["rx", "tx"]
+        .map((k, i) => {
+          const color = colors[i];
+          let peak = null,
+            last = 0;
+          c.lineWidth = 2;
+          c.strokeStyle = color;
+          c.beginPath();
+          for (const a of data) {
+            if (a[k] == null) {
+              last = 0;
+              continue;
+            }
+            peak = Math.max(peak, a[k]);
+            c[a.t - last > 7000 ? "moveTo" : "lineTo"](
+              81 + ((w - 86) * (a.t - start)) / (sec * 1000),
+              9 + (h - 31) * (1 - a[k] / top),
+            );
+            last = a.t;
+          }
+          c.stroke();
+          return (
+            '<div style="color:' +
+            color +
+            '">' +
+            (i ? "↑ 上传" : "↓ 下载") +
+            "<em>" +
+            rate(r[k]) +
+            "</em><small>峰值 " +
+            rate(peak) +
+            "</small></div>"
+          );
+        })
+        .join("");
+    }
+    function draw() {
+      const r = rows.at(-1);
+      if (!r) return;
+      const start = r.t - sec * 1000,
+        data = rows.filter((o) => o.t >= start),
+        v = vals(r);
+      traffic(data, start, r);
+      $("cards").innerHTML = v
+        .map(
+          (x, i) =>
+            '<section><div style="color:' +
+            colors[i] +
+            '">' +
+            labels[i] +
+            "</div><strong>" +
+            (x == null
+              ? "—"
+              : (i < 2 ? x : [r.used, r.vused][i - 2] / 1024).toFixed(1) +
+                "<span>" +
+                (i < 2 ? "%" : "GB") +
+                "</span>") +
+            "</strong>" +
+            bar(x, colors[i]) +
+            "<small>" +
+            [
+              r.cores.length + " 核心",
+              "最忙引擎",
+              "共 " + (r.total / 1024).toFixed(1) + " GB",
+              r.vtotal ? "共 " + r.vtotal / 1024 + " GB" : "容量未知",
+            ][i] +
+            "</small></section>",
+        )
+        .join("");
+      $("cores").innerHTML = r.cores
+        .map(
+          (x, i) =>
+            '<div class="core"><span>核心 ' +
+            (i + 1) +
+            "</span>" +
+            bar(x, colors[0]) +
+            "<span>" +
+            fmt(x) +
+            "</span></div>",
+        )
+        .join("");
+      $("space").textContent =
+        r.efree == null ? "" : "E 盘剩余 " + r.efree + " GB";
+      $("drives").innerHTML = ["C", "E", "D"]
+        .map(
+          (k, i) =>
+            "<tr><td>" +
+            k +
+            ":" +
+            "</td><td>" +
+            fmt(r.disk[k]?.[0]) +
+            "</td><td>" +
+            (r.disk[k]?.[1] ?? "—") +
+            "</td><td>" +
+            (r.disk[k]?.[2] ?? "—") +
+            "</td></tr>",
+        )
+        .join("");
+      const el = $("graph"),
+        w = el.clientWidth,
+        h = el.clientHeight,
+        d = devicePixelRatio;
+      el.width = w * d;
+      el.height = h * d;
+      const ctx = el.getContext("2d");
+      ctx.scale(d, d);
+      ctx.font = "11px system-ui";
+      ctx.fillStyle = "#93a9bc";
+      const Y = (n) => 10 + ((100 - n) * (h - 38)) / 100,
+        X = (t) => 38 + ((w - 46) * (t - start)) / (sec * 1000);
+      for (let n = 0; n <= 100; n += 25) {
+        ctx.fillText(n + "%", 0, Y(n) + 4);
+        ctx.strokeStyle = "#273744";
+        ctx.beginPath();
+        ctx.moveTo(38, Y(n));
+        ctx.lineTo(w - 8, Y(n));
+        ctx.stroke();
+      }
+      for (let j = 0; j <= 2; j++) {
+        let t = start + sec * 500 * j;
+        ctx.textAlign = ["left", "center", "right"][j];
+        ctx.fillText(time(t), X(t), h - 4);
+      }
+      $("legend").innerHTML = colors
+        .map((c, i) => {
+          ctx.beginPath();
+          ctx.strokeStyle = c;
+          ctx.lineWidth = 2;
+          let last = 0,
+            peak = null;
+          for (const a of data) {
+            let n = vals(a)[i];
+            if (n == null) {
+              last = 0;
+              continue;
+            }
+            peak = Math.max(peak, n);
+            ctx[a.t - last > 7000 ? "moveTo" : "lineTo"](X(a.t), Y(n));
+            last = a.t;
+          }
+          ctx.stroke();
+          if (v[i] != null) {
+            ctx.beginPath();
+            ctx.fillStyle = c;
+            ctx.arc(X(r.t), Y(v[i]), 3, 0, 7);
+            ctx.fill();
+          }
+          return (
+            '<span style="color:' +
+            c +
+            '">● ' +
+            labels[i] +
+            "　<small>峰值 " +
+            fmt(peak) +
+            "</small></span>"
+          );
+        })
+        .join("");
+      const recent = data.filter((a) => r.t - a.t < 30000);
+      const high = (f) => recent.filter(f).length >= recent.length * 0.7;
+      $("note").textContent =
+        recent.length < 10
+          ? "正在积累样本，建议在游戏实战中观察。"
+          : high((a) => a.gpu >= 95)
+            ? "近 30 秒 GPU 频繁接近满载，可检查游戏、视频和录制负载。"
+            : high(
+                  (a) =>
+                    Math.max(...a.cores) >= 95 && a.gpu != null && a.gpu < 85,
+                )
+              ? "近 30 秒有 CPU 核心频繁满载，可能限制帧率。"
+              : "近 30 秒未发现持续的 CPU 单核或 GPU 高负载信号。";
+    }
+    $("range").onclick = (e) => {
+      if (!e.target.dataset.sec) return;
+      sec = +e.target.dataset.sec;
+      document
+        .querySelectorAll("[data-sec]")
+        .forEach((b) => b.classList.toggle("active", b === e.target));
+      draw();
+    };
+    window.onresize = draw;
+    async function poll() {
+      let msg = "连接中断 · 数据已暂停";
+      try {
+        const a = await (await fetch("/data")).json();
+        rows = a.rows;
+        draw();
+        const r = rows.at(-1);
+        msg =
+          a.status ||
+          (!r
+            ? "正在采集"
+            : Date.now() - r.t > 8000
+              ? "数据已过期"
+              : "● 实时　" + time(r.t));
+      } catch {}
+      $("state").textContent = msg;
+      $("state").style.color = msg.startsWith("●") ? colors[0] : colors[3];
+      setTimeout(poll, 1500);
+    }
+    $("export").onclick = async () => {
+      try {
+        let a = (await (await fetch("/history")).json()).rows;
+        if (!a.length) return alert("暂无样本");
+        let csv = [
+          "UTC,CPU_pct,cores_placeholder,GPU_overall_pct,Download_Bps,Upload_Bps,RAM_MiB,VRAM_MiB,E_free_GiB," +
+            ["C", "E", "D"]
+              .map(
+                (k) => k + "_busy_pct," + k + "_read_MiBs," + k + "_write_MiBs",
+              )
+              .join(","),
+        ].map((s) =>
+          s.replace(
+            "cores_placeholder",
+            a[0].cores.map((_, i) => "core" + (i + 1) + "_pct").join(","),
+          ),
+        );
+        for (let o of a)
+          csv.push(
+            [
+              new Date(o.t).toISOString(),
+              o.cpu,
+              ...o.cores,
+              o.gpu,
+              o.rx,
+              o.tx,
+              o.used,
+              o.vused,
+              o.efree,
+              ...["C", "E", "D"].flatMap(
+                (k) => o.disk[k] || [null, null, null],
+              ),
+            ].join(","),
+          );
+        let link = document.createElement("a");
+        link.href = URL.createObjectURL(
+          new Blob([csv.join("\r\n")], { type: "text/csv" }),
+        );
+        link.download = "win-" + Date.now() + ".csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+      } catch {
+        alert("导出失败，请检查监控服务");
+      }
+    };
+    poll();
+  </script>
+</html>

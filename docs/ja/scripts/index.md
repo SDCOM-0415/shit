@@ -15,6 +15,7 @@
 - [port_forward.sh](./port_forward.md) - IPsec VPNポート転送管理ツール
 - [download_cbz_interactive.py](./download_cbz_interactive.md) - cloudme.one漫画チャプターダウンロードツール
 - [cbz2pdf.py](./cbz2pdf.md) - CBZ漫画アーカイブPDF変換ツール
+- [win_monitor](./win_monitor.md) - Windows ゲームパフォーマンスモニター
 
 ## これらのスクリプトの使い方
 
