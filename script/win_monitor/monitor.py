@@ -15,10 +15,13 @@ root = pathlib.Path(__file__).resolve().parent
 address = "127.0.0.1:18765"
 url = "http://" + address + "/"
 # Compress the sampler to fit the Windows command line limit.
-payload = base64.b64encode(gzip.compress((root / "sample.ps1").read_bytes())).decode()
-script = f"""$m=[IO.MemoryStream]::new([Convert]::FromBase64String('{payload}'))
-$z=[IO.Compression.GzipStream]::new($m,[IO.Compression.CompressionMode]::Decompress)
-. ([scriptblock]::Create([IO.StreamReader]::new($z).ReadToEnd()))"""
+_sampler = "\n".join(
+    line.strip()
+    for line in (root / "sample.ps1").read_text(encoding="utf-8").splitlines()
+    if line.strip() and not line.strip().startswith("#")
+).encode("utf-8")
+payload = base64.b64encode(gzip.compress(_sampler, compresslevel=9)).decode()
+script = f". ([scriptblock]::Create([IO.StreamReader]::new([IO.Compression.GzipStream]::new([IO.MemoryStream]::new([Convert]::FromBase64String('{payload}')),[IO.Compression.CompressionMode]0)).ReadToEnd()))"
 ps = base64.b64encode(script.encode("utf-16le")).decode()
 command = [
     "ssh",

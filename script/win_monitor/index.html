@@ -81,6 +81,17 @@
       border-radius: 15px;
       min-width: 0;
     }
+    #cards small {
+      display: block;
+    }
+    #cards small.model {
+      margin-top: 4px;
+      color: #7e95a8;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     strong {
       display: block;
       font-size: 34px;
@@ -162,7 +173,18 @@
       section {
         padding: 14px;
       }
-      strong {
+      #cards small {
+      display: block;
+    }
+    #cards small.model {
+      margin-top: 4px;
+      color: #7e95a8;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    strong {
         font-size: 26px;
       }
       nav {
@@ -398,12 +420,25 @@
         })
         .join("");
     }
+    const esc = (s) =>
+      String(s).replace(
+        /[&<>"']/g,
+        (c) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[c],
+      );
     function draw() {
       const r = rows.at(-1);
       if (!r) return;
       const start = r.t - sec * 1000,
         data = rows.filter((o) => o.t >= start),
-        v = vals(r);
+        v = vals(r),
+        models = [r.cpuname, r.gpuname, "", ""];
       traffic(data, start, r);
       $("cards").innerHTML = v
         .map(
@@ -428,7 +463,15 @@
               "共 " + (r.total / 1024).toFixed(1) + " GB",
               r.vtotal ? "共 " + r.vtotal / 1024 + " GB" : "未提供独立显存容量",
             ][i] +
-            "</small></section>",
+            "</small>" +
+            (models[i]
+              ? '<small class="model" title="' +
+                esc(models[i]) +
+                '">' +
+                esc(models[i]) +
+                "</small>"
+              : "") +
+            "</section>",
         )
         .join("");
       $("cores").innerHTML = r.cores

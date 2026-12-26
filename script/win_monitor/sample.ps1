@@ -4,6 +4,8 @@ $ProgressPreference='SilentlyContinue'
 $os=Get-CimInstance Win32_OperatingSystem
 $ram=[math]::Round($os.TotalVisibleMemorySize/1024)
 $system=$os.Caption -replace '^Microsoft ',''
+$cpuname=((Get-CimInstance Win32_Processor -EA 0|select -First 1).Name -replace '\(R\)|\(TM\)','' -replace '\s+',' ').Trim()
+$gpuname=((Get-CimInstance Win32_VideoController -EA 0|?{$_.Name -and $_.Name -notmatch 'Virtual|Idd|AskLink|Oray|GameViewer|Parsec|ToDesk|Basic'}|sort AdapterRAM -Desc|select -First 1).Name -replace '\(R\)|\(TM\)','' -replace '\s+',' ').Trim()
 $gpu=Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Video\*\0000' -ErrorAction SilentlyContinue | Where-Object {$_.DriverDesc -like '*Radeon*'} | Select-Object -First 1
 $vram=$gpu.'HardwareInformation.qwMemorySize'
 $physical=@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | ForEach-Object {$_.InterfaceGuid.ToString().Trim('{}')})
@@ -106,7 +108,7 @@ function ReadStats {
   $cpu=[math]::Round(($cores|Measure-Object -Average).Average,1)
   $temp=$null
   if($thermal){try{$temp=[RadeonTemp]::Read()}catch{$script:thermal=$false}}
-  [pscustomobject]@{system=$system;temp=$temp;cpu=$cpu;cores=$cores;gpu=$load;rx=$rx;tx=$tx;vused=$used;vtotal=($vram/1MB);used=($ram-$free);total=$ram;disk=$disks;efree=$efree} | ConvertTo-Json -Depth 5 -Compress
+  [pscustomobject]@{system=$system;cpuname=$cpuname;gpuname=$gpuname;temp=$temp;cpu=$cpu;cores=$cores;gpu=$load;rx=$rx;tx=$tx;vused=$used;vtotal=($vram/1MB);used=($ram-$free);total=$ram;disk=$disks;efree=$efree} | ConvertTo-Json -Depth 5 -Compress
  }
 }
 ReadStats

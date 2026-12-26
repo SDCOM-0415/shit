@@ -16,6 +16,37 @@ import ipaddress
 import platform
 
 SYSTEM = "macOS " + platform.mac_ver()[0]
+
+
+def hardware_names():
+    cpu = ""
+    gpu = ""
+    try:
+        raw = subprocess.check_output(
+            ["sysctl", "-n", "machdep.cpu.brand_string"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2,
+        )
+        cpu = re.sub(r"\s+", " ", re.sub(r"\(R\)|\(TM\)", "", raw)).strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        info = subprocess.check_output(
+            ["system_profiler", "SPDisplaysDataType"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=4,
+        )
+        m = re.search(r"Chipset Model:\s*(.+)", info)
+        if m:
+            gpu = re.sub(r"\s+", " ", re.sub(r"\(R\)|\(TM\)", "", m[1])).strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return cpu, gpu
+
+
+CPU_NAME, GPU_NAME = hardware_names()
 LAN = pathlib.Path(__file__).with_name("lan.json")
 
 
@@ -91,6 +122,8 @@ def samples(cfg, proc):
         io = [round(v / 1048576, 2) if v is not None else None for v in rates[2:]]
         yield dict(
             system=SYSTEM,
+            cpuname=CPU_NAME,
+            gpuname=GPU_NAME,
             temp=None,
             cores=cores,
             cpu=round(sum(cores) / len(cores), 1),
