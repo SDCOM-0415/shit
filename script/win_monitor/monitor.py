@@ -1,5 +1,5 @@
 import gzip
-import base64, collections, json, pathlib, subprocess, threading, time, sys, webbrowser, select
+import base64, collections, json, pathlib, subprocess, threading, time, sys, webbrowser, queue
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 root = pathlib.Path(__file__).resolve().parent
@@ -23,11 +23,23 @@ command = [
     "win",
     "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand " + ps,
 ]
+local = "--local" in sys.argv
+if local:
+    command = ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+               "-EncodedCommand", ps]
 history = collections.deque(maxlen=7200)
-status = "正在连接 win"
+status = "正在采集本机数据" if local else "正在连接 win"
 stop = threading.Event()
 lock = threading.Lock()
 proc = None
+
+
+def read_samples(stream, lines):
+    # Windows select() only accepts sockets, not subprocess pipes.
+    with stream:
+        for line in stream:
+            lines.put(line)
+    lines.put(None)
 
 
 def collect():
@@ -37,10 +49,13 @@ def collect():
             proc = subprocess.Popen(
                 command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE
             )
+            lines = queue.Queue()
+            threading.Thread(target=read_samples, args=(proc.stdout, lines), daemon=True).start()
             while not stop.is_set():
-                if not select.select([proc.stdout], [], [], 20)[0]:
-                    raise TimeoutError()
-                row = json.loads(proc.stdout.readline())
+                line = lines.get(timeout=20)
+                if line is None:
+                    raise EOFError("Sampler exited")
+                row = json.loads(line)
                 row["t"] = int(time.time() * 1000)
                 with lock:
                     history.append(row)
@@ -48,7 +63,7 @@ def collect():
         except Exception as exc:
             if stop.is_set():
                 break
-            status = "采集中断，正在重连 win"
+            status = "正在重启本机采集" if local else "采集中断，正在重连 win"
             print(status, exc, flush=True)
         finally:
             if proc:

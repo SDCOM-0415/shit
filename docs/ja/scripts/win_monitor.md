@@ -1,5 +1,7 @@
 # Windows ゲームパフォーマンスモニター
 
+Windows PC 自身を監視する場合は Python 3.9 以降をインストールし、`script/win_monitor/` フォルダー内の `start.bat` をダブルクリックします。SSH は不要です。`start.bat --no-open` でブラウザーの自動起動を省略できます。**Ctrl+C** で終了します。ログイン時の自動起動は設定しません。
+
 Mac または Linux から SSH 経由で Windows PC の負荷を確認できます。手動で起動し、Windows 側に常駐サービスを追加しません。
 
 ## 起動方法

@@ -1,5 +1,7 @@
 # Windows 游戏性能监控
 
+在 Windows 上监控本机时，安装 Python 3.9 或更高版本，保留整个 `script/win_monitor/` 文件夹，双击 `start.bat` 即可打开本机面板。无需 SSH。运行 `start.bat --no-open` 可跳过自动打开浏览器。按 **Ctrl+C** 停止，不设置开机启动。
+
 在 Mac 或 Linux 上通过 SSH 读取 Windows 性能计数器，边玩游戏边在另一台电脑的浏览器里查看负载。工具手动运行，无需在 Windows 上安装服务或设置自启动。
 
 ## 准备与启动

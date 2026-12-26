@@ -1,5 +1,7 @@
 # Windows gaming performance monitor
 
+To monitor the Windows PC itself, install Python 3.9 or later, keep the entire `script/win_monitor/` folder together and double-click `start.bat`. No SSH setup is required. Use `start.bat --no-open` to skip opening the browser. Press **Ctrl+C** to stop. Nothing runs at login.
+
 Watch a Windows PC from a Mac or Linux browser over SSH. The tool starts manually and installs no Windows service.
 
 ## Start monitoring
