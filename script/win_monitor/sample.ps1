@@ -1,9 +1,37 @@
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
-$ram=[math]::Round((Get-CimInstance Win32_OperatingSystem).TotalVisibleMemorySize/1024)
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+$os=Get-CimInstance Win32_OperatingSystem
+$ram=[math]::Round($os.TotalVisibleMemorySize/1024)
+$system=$os.Caption -replace '^Microsoft ',''
 $gpu=Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Video\*\0000' -ErrorAction SilentlyContinue | Where-Object {$_.DriverDesc -like '*Radeon*'} | Select-Object -First 1
 $vram=$gpu.'HardwareInformation.qwMemorySize'
 $physical=@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | ForEach-Object {$_.InterfaceGuid.ToString().Trim('{}')})
+$thermal=$false
+if($gpu -and (Test-Path C:\Windows\System32\atiadlxx.dll)){
+ try{
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public class RadeonTemp {
+ const string Dll=@"C:\Windows\System32\atiadlxx.dll";
+ struct Temp {public int size,value;}
+ delegate IntPtr Alloc(int n);
+ static Alloc alloc = Marshal.AllocHGlobal;
+ [DllImport(Dll)] static extern int ADL_Main_Control_Create(Alloc a,int connected);
+ [DllImport(Dll)] static extern int ADL_Overdrive5_Temperature_Get(int adapter,int sensor,ref Temp size);
+ static bool ready = ADL_Main_Control_Create(alloc,1)==0;
+ public static int? Read(){
+   if(!ready)return null;
+   Temp t=new Temp();t.size=8;
+   if(ADL_Overdrive5_Temperature_Get(0,0,ref t)==0 && t.value>0 && t.value<150000)return t.value/1000;
+   return null;
+ }
+}
+'@
+ $thermal=$true
+ }catch{}
+}
 $prev=@{}
 function pct([double]$v){[math]::Round([math]::Min(100.0,[math]::Max(0.0,$v)),1)}
 function ReadStats {
@@ -76,7 +104,9 @@ function ReadStats {
  $script:prev=$next
  if($cores.Count){
   $cpu=[math]::Round(($cores|Measure-Object -Average).Average,1)
-  [pscustomobject]@{cpu=$cpu;cores=$cores;gpu=$load;rx=$rx;tx=$tx;vused=$used;vtotal=($vram/1MB);used=($ram-$free);total=$ram;disk=$disks;efree=$efree} | ConvertTo-Json -Depth 5 -Compress
+  $temp=$null
+  if($thermal){try{$temp=[RadeonTemp]::Read()}catch{$script:thermal=$false}}
+  [pscustomobject]@{system=$system;temp=$temp;cpu=$cpu;cores=$cores;gpu=$load;rx=$rx;tx=$tx;vused=$used;vtotal=($vram/1MB);used=($ram-$free);total=$ram;disk=$disks;efree=$efree} | ConvertTo-Json -Depth 5 -Compress
  }
 }
 ReadStats

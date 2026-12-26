@@ -197,6 +197,12 @@
       display: flex;
       gap: 8px;
     }
+    @media (max-width: 510px) {
+      #machines {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
     #machines button {
       flex: 1;
       min-width: 88px;
@@ -283,12 +289,17 @@
   <script>
     const $ = (s) => document.getElementById(s),
       colors = ["#75edc5", "#80baff", "#c9a2ff", "#ffc578"],
-      labels = ["CPU", "GPU 整体", "内存", "显存"];
+      labels = ["CPU", "GPU", "内存", "显存"];
     let machine = "win",
       multi = false,
       cycle = 0,
       timer;
-    const names = { win: "Win", winserver: "WinServer", mac: "Mac" };
+    const names = {
+      win: "Win",
+      winpad: "WinPad",
+      winserver: "WinServer",
+      mac: "Mac",
+    };
     const endpoint = (path) => (multi ? path + "?host=" + machine : path);
     $("machines").onclick = (e) => {
       const host = e.target.closest("button")?.dataset.host;
@@ -413,7 +424,7 @@
             "<small>" +
             [
               r.cores.length + " 核心",
-              machine === "mac" ? "IOAccelerator" : "最忙引擎",
+              Number.isFinite(r.temp) ? r.temp + " °C" : "",
               "共 " + (r.total / 1024).toFixed(1) + " GB",
               r.vtotal ? "共 " + r.vtotal / 1024 + " GB" : "未提供独立显存容量",
             ][i] +
@@ -545,8 +556,9 @@
           multi = true;
           $("machines").hidden = false;
           $("title").textContent =
-            names[machine] + " · " + (machine === "mac" ? "macOS" : "Windows");
+            a.rows.at(-1)?.system || (machine === "mac" ? "macOS" : "Windows");
           $("machines").innerHTML = Object.entries(names)
+            .filter(([key]) => Object.hasOwn(a.online, key))
             .map(
               ([key, label]) =>
                 '<button data-host="' +
@@ -566,6 +578,8 @@
         $("metrics").hidden = !a.rows.length;
         $("empty").hidden = !!a.rows.length;
         rows = a.rows;
+        if (!multi && rows.at(-1)?.system)
+          $("title").textContent = rows.at(-1).system;
         draw();
         const r = rows.at(-1);
         msg =
@@ -579,7 +593,7 @@
       if (id !== cycle) return;
       $("state").textContent = msg;
       $("state").style.color = msg.startsWith("●") ? colors[0] : colors[3];
-      timer = setTimeout(poll, 2000);
+      timer = setTimeout(poll, msg.startsWith("连接中断") ? 60000 : 2000);
     }
     $("export").onclick = async () => {
       try {
@@ -590,7 +604,7 @@
         ].filter((k) => /^(?:[A-Z]|Mac)$/.test(k));
         if (!a.length) return alert("暂无样本");
         let csv = [
-          "UTC,CPU_pct,cores_placeholder,GPU_overall_pct,Download_Bps,Upload_Bps,RAM_MiB,VRAM_MiB,E_free_GiB," +
+          "UTC,CPU_pct,cores_placeholder,GPU_overall_pct,GPU_C,Download_Bps,Upload_Bps,RAM_MiB,VRAM_MiB,E_free_GiB," +
             disks
               .map(
                 (k) => k + "_busy_pct," + k + "_read_MiBs," + k + "_write_MiBs",
@@ -609,6 +623,7 @@
               o.cpu,
               ...o.cores,
               o.gpu,
+              o.temp,
               o.rx,
               o.tx,
               o.used,

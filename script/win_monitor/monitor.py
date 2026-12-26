@@ -58,15 +58,23 @@ def read_samples(stream, lines):
     lines.put(None)
 
 
-def collect(cmd=None, samples=None):
+def collect(cmd=None, samples=None, ready=None):
     global status
     if samples is None:
         samples = history
-    proc = None
+    delay = 5
     while not stop.is_set():
+        if ready and not ready():
+            stop.wait(10)
+            delay = 5
+            continue
+        proc = None
         try:
             proc = subprocess.Popen(
-                cmd or command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE
+                cmd or command,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
             )
             processes.add(proc)
             lines = queue.Queue()
@@ -79,6 +87,10 @@ def collect(cmd=None, samples=None):
                 timeout = 20
                 if line is None:
                     raise EOFError("Sampler exited")
+                if ready and not ready():
+                    proc.terminate()
+                    break
+                delay = 5
                 row = json.loads(line)
                 row["t"] = int(time.time() * 1000)
                 with lock:
@@ -102,7 +114,8 @@ def collect(cmd=None, samples=None):
                 except (OSError, subprocess.TimeoutExpired):
                     proc.kill()
                     proc.wait()
-        stop.wait(4)
+        stop.wait(delay)
+        delay = min(300, delay * 2)
 
 
 class Page(BaseHTTPRequestHandler):

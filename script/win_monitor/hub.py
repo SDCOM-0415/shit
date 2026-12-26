@@ -1,6 +1,8 @@
-"""Three-host dashboard. The Mac stream enters through SSH direct-tcpip."""
+"""Multi-host dashboard. The Mac stream enters through SSH direct-tcpip."""
 
 import argparse
+import socket
+import ctypes
 import collections
 import ipaddress
 import json
@@ -15,6 +17,41 @@ import monitor as m
 
 history = {k: collections.deque(maxlen=7200) for k in ("win", "winserver", "mac")}
 history["win"] = m.history
+
+
+last_view = float("-inf")
+
+
+def direct_route(peer):
+    if not peer:
+        return True
+    # MIB_IPFORWARDROW.dwForwardType is 3 for a directly connected route.
+    row = (ctypes.c_uint32 * 14)()
+    ip = lambda addr: int.from_bytes(socket.inet_aton(addr), "little")
+    return (
+        ctypes.windll.iphlpapi.GetBestRoute(ip(peer), ip(bind), ctypes.byref(row))
+        == 0
+        and row[5] == 3
+        and row[3] == 0
+        and bound()
+    )
+
+
+def bound():
+    with socket.socket() as sock:
+        try:
+            sock.bind((bind, 0))
+            return True
+        except OSError:
+            return False
+
+
+def active():
+    with m.lock:
+        return time.monotonic() - last_view < 30 or any(
+            history[h] and time.time() * 1000 - history[h][-1]["t"] < 12000
+            for h in history if h != "winserver"
+        )
 
 
 class MacStream(socketserver.StreamRequestHandler):
@@ -58,6 +95,8 @@ class Dashboard(m.Page):
             or self.headers.get("Host") != m.address
         ):
             return self.send_error(403)
+        global last_view
+        last_view = time.monotonic()
         path = urlsplit(self.path)
         if path.path not in ("/data", "/history"):
             return super().do_GET()
@@ -94,12 +133,22 @@ if __name__ == "__main__":
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--allow", default="127.0.0.1/32")
     parser.add_argument("--ssh-config")
+    parser.add_argument("--peer", type=str)
+    parser.add_argument("--winpad", help="Direct LAN address of the optional WinPad host")
     args = parser.parse_args()
     network = ipaddress.IPv4Network(args.allow)
     bind = str(ipaddress.IPv4Address(args.bind))
     m.address = bind + ":18765"
     if args.ssh_config:
         m.command[1:1] = ["-F", args.ssh_config]
+    if args.peer and ipaddress.IPv4Address(args.peer) not in network:
+        parser.error("peer must be on the allowed LAN")
+    if args.winpad:
+        if ipaddress.IPv4Address(args.winpad) not in network:
+            parser.error("winpad must be on the allowed LAN")
+        history["winpad"] = collections.deque(maxlen=7200)
+    while not bound():
+        time.sleep(10)
     server = ThreadingHTTPServer((bind, 18765), Dashboard)
     receiver = socketserver.ThreadingTCPServer(("127.0.0.1", 18766), MacStream)
     receiver.daemon_threads = True
@@ -112,10 +161,15 @@ if __name__ == "__main__":
         for name, rows in snapshot.items():
             history[name].extend(rows)
         saved.unlink()
+    if args.winpad:
+        pad = m.command[:-2] + ["-o", "Hostname=" + args.winpad, "winpad", m.command[-1]]
+        threading.Thread(target=m.collect,
+                         args=(pad, history["winpad"], lambda: direct_route(args.winpad)),
+                         daemon=True).start()
     for target, params in [
         (receiver.serve_forever, ()),
-        (m.collect, ()),
-        (m.collect, (m.local_command, history["winserver"])),
+        (m.collect, (None, None, lambda: direct_route(args.peer))),
+        (m.collect, (m.local_command, history["winserver"], active)),
     ]:
         threading.Thread(target=target, args=params, daemon=True).start()
     print("http://" + m.address + "/", flush=True)
