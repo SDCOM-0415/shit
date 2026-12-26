@@ -111,6 +111,9 @@ VitePress 的配置目录，包含站点配置文件。
 日语文档目录，包含所有中文页面的日语翻译版本。
 
 ### script/
+
+[Windows 游戏性能监控](docs/scripts/win_monitor.md) · [源码](script/win_monitor/)
+
 脚本源码目录，存放所有脚本的原始代码文件（Shell / Python 等）。
 
 ## 开发命令

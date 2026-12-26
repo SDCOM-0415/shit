@@ -60,7 +60,8 @@ export default withPwa(defineConfig({
               { text: 'upload_to_box.sh', link: '/scripts/upload_to_box' },
               { text: 'port_forward.sh', link: '/scripts/port_forward' },
               { text: 'download_cbz_interactive.py', link: '/scripts/download_cbz_interactive' },
-              { text: 'cbz2pdf.py', link: '/scripts/cbz2pdf' }
+              { text: 'cbz2pdf.py', link: '/scripts/cbz2pdf' },
+              { text: 'win_monitor', link: '/scripts/win_monitor' }
             ]
           }
         ],
@@ -99,7 +100,8 @@ export default withPwa(defineConfig({
               { text: 'upload_to_box.sh', link: '/en/scripts/upload_to_box' },
               { text: 'port_forward.sh', link: '/en/scripts/port_forward' },
               { text: 'download_cbz_interactive.py', link: '/en/scripts/download_cbz_interactive' },
-              { text: 'cbz2pdf.py', link: '/en/scripts/cbz2pdf' }
+              { text: 'cbz2pdf.py', link: '/en/scripts/cbz2pdf' },
+              { text: 'win_monitor', link: '/en/scripts/win_monitor' }
             ]
           }
         ],
@@ -138,7 +140,8 @@ export default withPwa(defineConfig({
               { text: 'upload_to_box.sh', link: '/ja/scripts/upload_to_box' },
               { text: 'port_forward.sh', link: '/ja/scripts/port_forward' },
               { text: 'download_cbz_interactive.py', link: '/ja/scripts/download_cbz_interactive' },
-              { text: 'cbz2pdf.py', link: '/ja/scripts/cbz2pdf' }
+              { text: 'cbz2pdf.py', link: '/ja/scripts/cbz2pdf' },
+              { text: 'win_monitor', link: '/ja/scripts/win_monitor' }
             ]
           }
         ],
