@@ -37,3 +37,27 @@ macOS 也可双击目录里的 `启动监控.command`。省略 `--open` 时手�
 
 - **无法连接**　先检查上面的 SSH 测试是否成功。若本机端口 18765 已占用，检查是否已启动另一个实例。
 - **读数为横线**　检查 GPU 驱动、性能计数器权限和物理网卡连接。网页不采集游戏 FPS 或温度，负载提示仅供参考。
+
+## 三台设备共用面板
+
+在 Windows 服务器上运行 `hub.py`。它在本机采集 WinServer，通过 SSH 别名 `win` 读取游戏电脑，并通过服务器回环端口 18766 接收 Mac 主动发来的数据。以下命令都在各自的 `script/win_monitor` 目录执行。
+
+1. 在服务器配置好到游戏电脑的 SSH 密钥登录。默认执行 `python hub.py`，面板仅在本机开放。若需局域网访问，按实际网卡和受信任网段替换示例地址。自定义 SSH 配置可追加 `--ssh-config ssh_config`。
+
+   ```powershell
+   python hub.py --bind 192.168.1.20 --allow 192.168.1.0/24
+   ```
+
+2. 在 Mac 上配置 SSH 别名 `winserver` 并核实主机指纹。服务器需允许 SSH 转发至自身的 `127.0.0.1:18766`。Mac 无需开启远程登录。
+
+   ```sh
+   python3 -m venv .venv
+   .venv/bin/python -m pip install -r requirements-mac.txt
+   ./mac.command
+   ```
+
+3. 用浏览器访问服务器地址的 18765 端口，点击 Win、WinServer 或 Mac。每台各保留最近 7200 条记录，CSV 只导出当前设备。超过 12 秒未收到样本显示离线，仍可查看上次数据。停止前请先导出，普通重启会清空记录。
+
+面板使用明文 HTTP，允许网段内的设备无需登录即可读取数据。请仅在可信局域网使用，不要向公网映射端口。Mac 端按 Control+C 停止，服务器继续监控两台 Windows。Mac 采用 en 系列网卡合计和全盘读写速率，GPU 依赖 IOAccelerator 提供的数据，不支持的指标显示横线。
+
+如需隐藏终端，在同一目录执行一次 `python3 build_mac_apps.py`，再双击「启动Mac采集.app」或「停止Mac采集.app」。请保留应用与脚本的相对位置。两个应用均不添加登录项。

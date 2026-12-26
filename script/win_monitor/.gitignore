@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+monitor.pid
+transfer.json
+ssh_config
+*.app/
+mac_agent.pid

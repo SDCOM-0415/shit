@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>WIN · 游戏性能监控</title>
+  /><title>设备性能监控</title>
   <style>
     * {
       box-sizing: border-box;
@@ -189,71 +189,117 @@
     .traffic small {
       white-space: nowrap;
     }
+    [hidden] {
+      display: none !important;
+    }
+    #machines {
+      margin-top: 20px;
+      display: flex;
+      gap: 8px;
+    }
+    #machines button {
+      flex: 1;
+      min-width: 88px;
+      font-size: 15px;
+    }
+    #machines small {
+      display: block;
+      margin-top: 4px;
+      font-size: 12px;
+    }
+    #machines .online {
+      color: #75edc5;
+    }
+    #empty {
+      padding: 44px 10px;
+      text-align: center;
+      color: #ffca88;
+    }
   </style>
   <main>
     <header>
       <div>
-        <h1>游戏性能监控</h1>
-        <div style="margin-top: 6px"><small>Windows</small></div>
+        <h1>设备性能监控</h1>
+        <div style="margin-top: 6px"><small id="title">Windows</small></div>
       </div>
       <nav>
         <span id="state">正在读取…</span><button id="export">导出 CSV ↓</button>
       </nav>
     </header>
-    <div id="cards" class="grid"></div>
-    <section>
-      <div class="row">
-        <h2>负载趋势</h2>
-        <nav id="range">
-          <button data-sec="60">1 分钟</button
-          ><button data-sec="180">3 分钟</button
-          ><button class="active" data-sec="300">5 分钟</button>
-        </nav>
-      </div>
-      <canvas id="graph"></canvas>
-      <div class="row" id="legend"></div>
-      <div id="note"></div>
-    </section>
-    <section style="margin-top: 16px">
-      <div class="row">
-        <h2>网络吞吐</h2>
-        <small id="period"></small>
-      </div>
-      <div id="speed" class="traffic"></div>
-      <canvas id="net"></canvas>
-    </section>
-    <div class="lower">
-      <section>
-        <h2>各核心占用</h2>
-        <div id="cores"></div>
-      </section>
+    <nav id="machines" hidden></nav>
+    <div id="empty" hidden>等待设备连接。Mac 需要手动启动采集脚本。</div>
+    <div id="metrics">
+      <div id="cards" class="grid"></div>
       <section>
         <div class="row">
-          <h2>磁盘活动</h2>
-          <span class="warn" id="space"></span>
+          <h2>负载趋势</h2>
+          <nav id="range">
+            <button data-sec="60">1 分钟</button
+            ><button data-sec="180">3 分钟</button
+            ><button class="active" data-sec="300">5 分钟</button>
+          </nav>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>磁盘</th>
-              <th>活动时间</th>
-              <th>读取 MB/s</th>
-              <th>写入 MB/s</th>
-            </tr>
-          </thead>
-          <tbody id="drives"></tbody>
-        </table>
+        <canvas id="graph"></canvas>
+        <div class="row" id="legend"></div>
+        <div id="note"></div>
       </section>
+      <section style="margin-top: 16px">
+        <div class="row">
+          <h2>网络吞吐</h2>
+          <small id="period"></small>
+        </div>
+        <div id="speed" class="traffic"></div>
+        <canvas id="net"></canvas>
+      </section>
+      <div class="lower">
+        <section>
+          <h2>各核心占用</h2>
+          <div id="cores"></div>
+        </section>
+        <section>
+          <div class="row">
+            <h2>磁盘活动</h2>
+            <span class="warn" id="space"></span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>磁盘</th>
+                <th>活动时间</th>
+                <th>读取 MB/s</th>
+                <th>写入 MB/s</th>
+              </tr>
+            </thead>
+            <tbody id="drives"></tbody>
+          </table>
+        </section>
+      </div>
     </div>
     <footer>
-      约每 2 秒采样一次 · GPU 整体取最忙引擎的占用率 · 内存按系统可用总量计算<br />仅在本机内存保留最近
-      7200 条记录。关闭网页后仍继续采集，在启动终端按 Control+C 结束。
+      约每 2 秒采样一次 · 横线表示设备未提供该指标<br />每台设备在服务端内存保留最近
+      7200 条记录。关闭网页后仍继续采集，停止服务会清空历史。
     </footer>
   </main>
   <script>
     const $ = (s) => document.getElementById(s),
       colors = ["#75edc5", "#80baff", "#c9a2ff", "#ffc578"],
       labels = ["CPU", "GPU 整体", "内存", "显存"];
+    let machine = "win",
+      multi = false,
+      cycle = 0,
+      timer;
+    const names = { win: "Win", winserver: "WinServer", mac: "Mac" };
+    const endpoint = (path) => (multi ? path + "?host=" + machine : path);
+    $("machines").onclick = (e) => {
+      const host = e.target.closest("button")?.dataset.host;
+      if (!host || machine === host) return;
+      machine = host;
+      rows = [];
+      $("metrics").hidden = true;
+      $("state").textContent = "正在读取…";
+      clearTimeout(timer);
+      poll();
+    };
     let sec = 300,
       rows = [];
     const vals = (r) => [
@@ -367,9 +413,9 @@
             "<small>" +
             [
               r.cores.length + " 核心",
-              "最忙引擎",
+              machine === "mac" ? "IOAccelerator" : "最忙引擎",
               "共 " + (r.total / 1024).toFixed(1) + " GB",
-              r.vtotal ? "共 " + r.vtotal / 1024 + " GB" : "容量未知",
+              r.vtotal ? "共 " + r.vtotal / 1024 + " GB" : "未提供独立显存容量",
             ][i] +
             "</small></section>",
         )
@@ -388,12 +434,13 @@
         .join("");
       $("space").textContent =
         r.efree == null ? "" : "E 盘剩余 " + r.efree + " GB";
-      $("drives").innerHTML = ["C", "E", "D"]
+      $("drives").innerHTML = Object.keys(r.disk)
+        .filter((k) => /^(?:[A-Z]|Mac)$/.test(k))
         .map(
           (k, i) =>
             "<tr><td>" +
             k +
-            ":" +
+            (k === "Mac" ? "" : ":") +
             "</td><td>" +
             fmt(r.disk[k]?.[0]) +
             "</td><td>" +
@@ -466,16 +513,18 @@
       const recent = data.filter((a) => r.t - a.t < 30000);
       const high = (f) => recent.filter(f).length >= recent.length * 0.7;
       $("note").textContent =
-        recent.length < 10
-          ? "正在积累样本，建议在游戏实战中观察。"
-          : high((a) => a.gpu >= 95)
-            ? "近 30 秒 GPU 频繁接近满载，可检查游戏、视频和录制负载。"
-            : high(
-                  (a) =>
-                    Math.max(...a.cores) >= 95 && a.gpu != null && a.gpu < 85,
-                )
-              ? "近 30 秒有 CPU 核心频繁满载，可能限制帧率。"
-              : "近 30 秒未发现持续的 CPU 单核或 GPU 高负载信号。";
+        r.gpu == null
+          ? "当前设备未提供 GPU 占用率。"
+          : recent.length < 10
+            ? "正在积累样本，建议在游戏实战中观察。"
+            : high((a) => a.gpu >= 95)
+              ? "近 30 秒 GPU 频繁接近满载，可检查游戏、视频和录制负载。"
+              : high(
+                    (a) =>
+                      Math.max(...a.cores) >= 95 && a.gpu != null && a.gpu < 85,
+                  )
+                ? "近 30 秒有 CPU 核心频繁满载，可能限制帧率。"
+                : "近 30 秒未发现持续的 CPU 单核或 GPU 高负载信号。";
     }
     $("range").onclick = (e) => {
       if (!e.target.dataset.sec) return;
@@ -487,9 +536,35 @@
     };
     window.onresize = draw;
     async function poll() {
+      const id = ++cycle;
       let msg = "连接中断 · 数据已暂停";
       try {
-        const a = await (await fetch("/data")).json();
+        const a = await (await fetch(endpoint("/data"))).json();
+        if (id !== cycle) return;
+        if (a.online) {
+          multi = true;
+          $("machines").hidden = false;
+          $("title").textContent =
+            names[machine] + " · " + (machine === "mac" ? "macOS" : "Windows");
+          $("machines").innerHTML = Object.entries(names)
+            .map(
+              ([key, label]) =>
+                '<button data-host="' +
+                key +
+                '" class="' +
+                (machine === key ? "active" : "") +
+                '">' +
+                label +
+                '<small class="' +
+                (a.online[key] ? "online" : "") +
+                '">' +
+                (a.online[key] ? "● 在线" : "○ 离线") +
+                "</small></button>",
+            )
+            .join("");
+        }
+        $("metrics").hidden = !a.rows.length;
+        $("empty").hidden = !!a.rows.length;
         rows = a.rows;
         draw();
         const r = rows.at(-1);
@@ -497,21 +572,26 @@
           a.status ||
           (!r
             ? "正在采集"
-            : Date.now() - r.t > 8000
+            : (a.now ?? Date.now()) - r.t > 8000
               ? "数据已过期"
               : "● 实时　" + time(r.t));
       } catch {}
+      if (id !== cycle) return;
       $("state").textContent = msg;
       $("state").style.color = msg.startsWith("●") ? colors[0] : colors[3];
-      setTimeout(poll, 1500);
+      timer = setTimeout(poll, 2000);
     }
     $("export").onclick = async () => {
       try {
-        let a = (await (await fetch("/history")).json()).rows;
+        const device = machine;
+        let a = (await (await fetch(endpoint("/history"))).json()).rows;
+        const disks = [
+          ...new Set(a.flatMap((o) => Object.keys(o.disk))),
+        ].filter((k) => /^(?:[A-Z]|Mac)$/.test(k));
         if (!a.length) return alert("暂无样本");
         let csv = [
           "UTC,CPU_pct,cores_placeholder,GPU_overall_pct,Download_Bps,Upload_Bps,RAM_MiB,VRAM_MiB,E_free_GiB," +
-            ["C", "E", "D"]
+            disks
               .map(
                 (k) => k + "_busy_pct," + k + "_read_MiBs," + k + "_write_MiBs",
               )
@@ -534,16 +614,14 @@
               o.used,
               o.vused,
               o.efree,
-              ...["C", "E", "D"].flatMap(
-                (k) => o.disk[k] || [null, null, null],
-              ),
+              ...disks.flatMap((k) => o.disk[k] || [null, null, null]),
             ].join(","),
           );
         let link = document.createElement("a");
         link.href = URL.createObjectURL(
           new Blob([csv.join("\r\n")], { type: "text/csv" }),
         );
-        link.download = "win-" + Date.now() + ".csv";
+        link.download = device + "-" + Date.now() + ".csv";
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 5000);
       } catch {

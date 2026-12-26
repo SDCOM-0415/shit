@@ -1,5 +1,14 @@
 import gzip
-import base64, collections, json, pathlib, subprocess, threading, time, sys, webbrowser, queue
+import base64
+import collections
+import json
+import pathlib
+import subprocess
+import threading
+import time
+import sys
+import webbrowser
+import queue
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 root = pathlib.Path(__file__).resolve().parent
@@ -24,14 +33,21 @@ command = [
     "powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand " + ps,
 ]
 local = "--local" in sys.argv
+local_command = [
+    "powershell.exe",
+    "-NoLogo",
+    "-NoProfile",
+    "-NonInteractive",
+    "-EncodedCommand",
+    ps,
+]
 if local:
-    command = ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
-               "-EncodedCommand", ps]
+    command = local_command
 history = collections.deque(maxlen=7200)
 status = "正在采集本机数据" if local else "正在连接 win"
 stop = threading.Event()
 lock = threading.Lock()
-proc = None
+processes = set()
 
 
 def read_samples(stream, lines):
@@ -42,31 +58,45 @@ def read_samples(stream, lines):
     lines.put(None)
 
 
-def collect():
-    global proc, status
+def collect(cmd=None, samples=None):
+    global status
+    if samples is None:
+        samples = history
+    proc = None
     while not stop.is_set():
         try:
             proc = subprocess.Popen(
-                command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE
+                cmd or command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE
             )
+            processes.add(proc)
             lines = queue.Queue()
-            threading.Thread(target=read_samples, args=(proc.stdout, lines), daemon=True).start()
+            threading.Thread(
+                target=read_samples, args=(proc.stdout, lines), daemon=True
+            ).start()
+            timeout = 60
             while not stop.is_set():
-                line = lines.get(timeout=20)
+                line = lines.get(timeout=timeout)
+                timeout = 20
                 if line is None:
                     raise EOFError("Sampler exited")
                 row = json.loads(line)
                 row["t"] = int(time.time() * 1000)
                 with lock:
-                    history.append(row)
+                    samples.append(row)
                     status = ""
         except Exception as exc:
             if stop.is_set():
                 break
             status = "正在重启本机采集" if local else "采集中断，正在重连 win"
-            print(status, exc, flush=True)
+            print(
+                "local" if cmd is local_command else "win",
+                "retry",
+                repr(exc),
+                flush=True,
+            )
         finally:
             if proc:
+                processes.discard(proc)
                 try:
                     proc.wait(timeout=2)
                 except (OSError, subprocess.TimeoutExpired):
@@ -118,6 +148,7 @@ if __name__ == "__main__":
     finally:
         stop.set()
         server.server_close()
-        if proc and proc.poll() is None:
-            proc.terminate()
+        for proc in list(processes):
+            if proc.poll() is None:
+                proc.terminate()
         thread.join(3)

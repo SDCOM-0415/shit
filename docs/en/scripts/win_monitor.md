@@ -28,3 +28,19 @@ Select a 1, 3 or 5 minute window. Samples arrive roughly every two seconds and m
 A dash indicates unavailable data. Check counter permissions, GPU drivers and network connectivity. If startup fails, repeat the SSH check and verify that port 18765 is free.
 
 Click **导出 CSV** before stopping to save up to 7,200 samples with UTC timestamps and network rates in bytes per second. Closing the page leaves sampling active. Press **Control+C** in the terminal to stop and discard in-memory history.
+
+## Three-device dashboard
+
+Run commands from `script/win_monitor`. On Windows Server, configure the SSH alias `win` for key access to the gaming PC. Run `python hub.py` for loopback access or adapt `python hub.py --bind 192.168.1.20 --allow 192.168.1.0/24` to a trusted LAN. Use `--ssh-config ssh_config` for a separate SSH configuration. HTTP on port 18765 is unencrypted and unauthenticated. Never expose it to the internet.
+
+On macOS, configure the SSH alias `winserver` with key login and forwarding to the server's loopback port 18766. Run the following commands.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-mac.txt
+./mac.command
+```
+
+Select Win, WinServer or Mac to view and export that host's latest 7,200 samples. Export before stopping the hub. After 12 seconds without samples the device appears offline. Mac reports aggregate en interfaces and disk throughput. Unsupported GPU or memory readings appear as dashes. Control+C stops the Mac stream independently.
+
+For a background session, run `python3 build_mac_apps.py` once. Double-click 启动Mac采集.app to start or 停止Mac采集.app to stop. Keep both beside the agent. No login items are created.
