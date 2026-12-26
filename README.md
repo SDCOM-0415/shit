@@ -112,7 +112,7 @@ VitePress 的配置目录，包含站点配置文件。
 
 ### script/
 
-[Windows 游戏性能监控](docs/scripts/win_monitor.md) · [源码](script/win_monitor/)
+[Windows 游戏性能监控](docs/scripts/win_monitor.md) · [源码](script/win_monitor/)（已停止更新，迁移至 <https://cnb.cool/SDCOM/monitor>）
 
 脚本源码目录，存放所有脚本的原始代码文件（Shell / Python 等）。
 
